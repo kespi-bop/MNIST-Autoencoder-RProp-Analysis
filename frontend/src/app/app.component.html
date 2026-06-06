@@ -1,29 +1,29 @@
 <div class="app-container">
-  <!-- Testata Neon -->
+  <!-- Neon Header -->
   <header class="app-header">
     <div class="header-content">
-      <span class="badge">Esecuzione in tempo reale</span>
+      <span class="badge">Real-time inference</span>
       <h1>MNIST Classifier Dashboard</h1>
       <p class="subtitle">
-        Rete Neurale Avanzata con Autoencoder 
-        <span class="highlight-latent">h = 125</span> 
-        e Ottimizzazione Batch RProp.
+        Advanced Neural Network with Autoencoder
+        <span class="highlight-latent">h = 125</span>
+        and Batch RProp Optimization.
       </p>
     </div>
   </header>
 
-  <!-- Corpo Principale con Griglia Responsiva -->
+  <!-- Main Body with Responsive Grid -->
   <main class="dashboard-grid">
     
-    <!-- COLONNA 1: Area di Disegno -->
+    <!-- COLUMN 1: Drawing Area -->
     <section class="card drawing-card">
       <div class="card-header">
         <div class="header-icon pencil-icon"></div>
-        <h2>Lavagna di Disegno</h2>
+        <h2>Drawing Board</h2>
       </div>
       
       <div class="canvas-container">
-        <!-- Canvas principale a 280x280 pixel -->
+        <!-- Main canvas 280x280 pixels -->
         <canvas #canvas 
                 width="280" 
                 height="280"
@@ -40,49 +40,49 @@
 
       <div class="controls">
         <button class="btn btn-clear" (click)="clearCanvas()">
-          <span class="icon trash"></span> Cancella
+          <span class="icon trash"></span> Clear
         </button>
         <button class="btn btn-submit" [disabled]="!hasDrawnSomething || isPending" (click)="sendToClassifier()">
           <span *ngIf="isPending" class="spinner"></span>
-          <span *ngIf="!isPending" class="icon arrow"></span> Invia al Classificatore
+          <span *ngIf="!isPending" class="icon arrow"></span> Send to Classifier
         </button>
       </div>
     </section>
 
-    <!-- COLONNA 2: Risultato dell'Inferenza -->
+    <!-- COLUMN 2: Inference Result -->
     <section class="card result-card">
       <div class="card-header">
         <div class="header-icon chip-icon"></div>
-        <h2>Pannello di Controllo & Risultati</h2>
+        <h2>Control Panel &amp; Results</h2>
       </div>
 
       <div class="result-display-container">
-        <!-- In attesa di invio -->
+        <!-- Waiting for submission -->
         <div *ngIf="prediction === null && !isPending && !errorMessage" class="state-idle">
           <div class="glow-sphere"></div>
           <div class="idle-message">
             <span class="pulse-indicator"></span>
-            Disegna una cifra a sinistra e clicca su "Invia" per avviare la classificazione.
+            Draw a digit on the left and click "Send" to start classification.
           </div>
         </div>
 
-        <!-- Caricamento in corso -->
+        <!-- Loading -->
         <div *ngIf="isPending" class="state-loading">
           <div class="radar-scan"></div>
-          <p>Elaborazione e inferenza in corso...</p>
+          <p>Processing and running inference...</p>
         </div>
 
-        <!-- Errore di connessione o elaborazione -->
+        <!-- Connection or processing error -->
         <div *ngIf="errorMessage" class="state-error">
           <div class="error-icon">⚠</div>
-          <h3>Errore di Comunicazione</h3>
+          <h3>Communication Error</h3>
           <p>{{ errorMessage }}</p>
-          <button class="btn btn-retry" (click)="sendToClassifier()">Riprova</button>
+          <button class="btn btn-retry" (click)="sendToClassifier()">Retry</button>
         </div>
 
-        <!-- Risultato Predetto -->
+        <!-- Predicted Result -->
         <div *ngIf="prediction !== null && !isPending" class="state-result">
-          <div class="result-label">Cifra Predetta</div>
+          <div class="result-label">Predicted Digit</div>
           <div class="predicted-number-wrapper">
             <span class="predicted-number-glow">{{ prediction }}</span>
             <span class="predicted-number">{{ prediction }}</span>
@@ -90,15 +90,15 @@
           
           <div class="meta-info">
             <div class="meta-item">
-              <span class="meta-label">Latenza API</span>
+              <span class="meta-label">API Latency</span>
               <span class="meta-value">{{ apiLatency }} ms</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Spazio Latente</span>
+              <span class="meta-label">Latent Space</span>
               <span class="meta-value">h = 125</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Stato Server</span>
+              <span class="meta-label">Server Status</span>
               <span class="meta-value status-active">Online</span>
             </div>
           </div>
@@ -106,16 +106,16 @@
       </div>
     </section>
 
-    <!-- COLONNA 3: Visione della Rete & Probabilità -->
+    <!-- COLUMN 3: Network Vision & Probabilities -->
     <section class="card vision-card">
       <div class="card-header">
         <div class="header-icon eye-icon"></div>
-        <h2>Cosa vede la Rete</h2>
+        <h2>What the Network Sees</h2>
       </div>
 
-      <!-- Anteprima 28x28 ridimensionata (Pixel Art Grid) -->
+      <!-- 28x28 Rescaled Preview (Pixel Art Grid) -->
       <div class="vision-grid-container">
-        <div class="vision-label">Input normalizzato (28x28 pixel)</div>
+        <div class="vision-label">Normalized input (28x28 pixels)</div>
         <div class="pixel-grid">
           <ng-container *ngFor="let row of thumbnailPixels">
             <div *ngFor="let value of row" 
@@ -126,9 +126,9 @@
         </div>
       </div>
 
-      <!-- Istogramma delle Probabilità Softmax -->
+      <!-- Softmax Probability Histogram -->
       <div class="probabilities-container">
-        <div class="vision-label">Probabilità Softmax (0-9)</div>
+        <div class="vision-label">Softmax Probabilities (0-9)</div>
         <div class="probability-list">
           <div *ngFor="let prob of (probabilities.length ? probabilities : [0,0,0,0,0,0,0,0,0,0]); let i = index" 
                class="probability-item"

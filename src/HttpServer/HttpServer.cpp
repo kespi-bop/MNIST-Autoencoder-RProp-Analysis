@@ -32,14 +32,14 @@ bool HttpServer::initSocket() {
 #ifdef _WIN32
     WSADATA wsaData;
     if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
-        std::cerr << "[HttpServer] WSAStartup fallito.\n";
+        std::cerr << "[HttpServer] WSAStartup failed.\n";
         return false;
     }
 #endif
 
     m_listenSocket = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (m_listenSocket == INVALID_SOCKET) {
-        std::cerr << "[HttpServer] Impossibile creare il socket.\n";
+        std::cerr << "[HttpServer] Cannot create socket.\n";
         return false;
     }
 
@@ -54,14 +54,14 @@ bool HttpServer::initSocket() {
     addr.sin_port = htons(m_port);
 
     if (bind(m_listenSocket, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
-        std::cerr << "[HttpServer] Bind fallito sulla porta " << m_port << ". Controlla che non sia già in uso.\n";
+        std::cerr << "[HttpServer] Bind failed on port " << m_port << ". Check if it is already in use.\n";
         closeSocket(m_listenSocket);
         m_listenSocket = INVALID_SOCKET;
         return false;
     }
 
     if (listen(m_listenSocket, SOMAXCONN) == SOCKET_ERROR) {
-        std::cerr << "[HttpServer] Listen fallito.\n";
+        std::cerr << "[HttpServer] Listen failed.\n";
         closeSocket(m_listenSocket);
         m_listenSocket = INVALID_SOCKET;
         return false;
@@ -91,7 +91,7 @@ void HttpServer::start(Handler handler) {
     }
 
     m_running = true;
-    std::cout << "[HttpServer] In ascolto sulla porta " << m_port << "...\n";
+    std::cout << "[HttpServer] Listening on port " << m_port << "...\n";
 
     while (m_running) {
         sockaddr_in clientAddr;
@@ -100,7 +100,7 @@ void HttpServer::start(Handler handler) {
 
         if (clientSocket == INVALID_SOCKET) {
             if (!m_running) break;
-            std::cerr << "[HttpServer] Errore in accept.\n";
+            std::cerr << "[HttpServer] Error in accept.\n";
             continue;
         }
 
@@ -193,7 +193,7 @@ void HttpServer::start(Handler handler) {
                        "Connection: close\r\n\r\n" + responseBody;
         } else {
             // Qualsiasi altra risorsa restituisce 404
-            std::string errorBody = "{\"error\": \"Risorsa non trovata. Endpoint valido: POST /classify\"}";
+            std::string errorBody = "{\"error\": \"Resource not found. Valid endpoint: POST /classify\"}";
             response = "HTTP/1.1 404 Not Found\r\n"
                        "Content-Type: application/json\r\n"
                        "Access-Control-Allow-Origin: *\r\n"

@@ -57,8 +57,7 @@ float computeReconstructionMSE(Autoencoder& ae, const DataPairs& testSet)
 {
     float totalError = 0.0f;
     for (const auto& [input, _] : testSet) {
-        // Supponendo che ae abbia un metodo forward o un modo per ottenere la ricostruzione completa
-        // Se non hai un metodo .forward() globale sull'Autoencoder, usa il meccanismo previsto dalla tua classe
+        // ae.forward() performs a full encode-decode pass, returning the reconstructed input.
         Eigen::VectorXf reconstructed = ae.forward(input); 
         totalError += (input - reconstructed).squaredNorm() / static_cast<float>(input.size());
     }
@@ -115,9 +114,9 @@ void requireWeightFile(const std::string& path, const std::string& modelTag)
 {
     if (!WeightSerializer::fileExistsAndNotEmpty(path))
         throw std::runtime_error(
-            "Prerequisito mancante: il file " + modelTag + " è assente o vuoto.\n"
-            "  Percorso atteso: " + path + "\n"
-            "  Esegui prima l'addestramento corrispondente.");
+            "Missing prerequisite: the weight file for " + modelTag + " is absent or empty.\n"
+            "  Expected path: " + path + "\n"
+            "  Run the corresponding training step first.");
 }
 
 /**
@@ -144,7 +143,7 @@ std::vector<float> parseJsonPixels(const std::string& body)
             try {
                 pixels.push_back(std::stof(val));
             } catch (...) {
-                // Ignora token non validi
+                // Ignore invalid tokens
             }
         }
     }
@@ -159,13 +158,13 @@ namespace TrainingPipeline {
 
 void trainAutoencoder(int h, const Dataset& dataset)
 {
-    std::cout << "\n[h=" << h << "] ════ Avvio addestramento Autoencoder ════\n";
+    std::cout << "\n[h=" << h << "] ════ Starting Autoencoder Training ════\n";
 
     const DataPairs& trainSet = dataset.getTrainingSet();
     const DataPairs& validSet = dataset.getValidationSet();
 
     if (trainSet.empty())
-        throw std::runtime_error("trainAutoencoder: il training set è vuoto.");
+        throw std::runtime_error("trainAutoencoder: the training set is empty.");
 
     const DataPairs aeTrainSet = makeReconstructionPairs(trainSet);
     const DataPairs aeValidSet = makeReconstructionPairs(validSet);
@@ -185,14 +184,14 @@ void trainAutoencoder(int h, const Dataset& dataset)
 
     const std::string weightsPath = ModelPaths::autoencoderWeights(h);
     WeightSerializer::save(autoencoder, weightsPath);
-    std::cout << "[h=" << h << "] Pesi Autoencoder salvati in: " << weightsPath << "\n";
+    std::cout << "[h=" << h << "] Autoencoder weights saved to: " << weightsPath << "\n";
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 
 void trainFeedforward(int h, const Dataset& dataset)
 {
-    std::cout << "\n[h=" << h << "] ════ Avvio addestramento FeedForward ════\n";
+    std::cout << "\n[h=" << h << "] ════ Starting FeedForward Training ════\n";
 
     const std::string aeWeightsPath = ModelPaths::autoencoderWeights(h);
     requireWeightFile(aeWeightsPath, "Autoencoder (h=" + std::to_string(h) + ")");
@@ -201,13 +200,13 @@ void trainFeedforward(int h, const Dataset& dataset)
     const DataPairs& validSet = dataset.getValidationSet();
 
     if (trainSet.empty())
-        throw std::runtime_error("trainFeedforward: il training set è vuoto.");
+        throw std::runtime_error("trainFeedforward: the training set is empty.");
 
     // Load the already-trained encoder
     const size_t inputSize = static_cast<size_t>(trainSet[0].first.size());
     Autoencoder autoencoder(inputSize, static_cast<size_t>(h));
     WeightSerializer::load(autoencoder, aeWeightsPath);
-    std::cout << "[h=" << h << "] Pesi Autoencoder caricati da: " << aeWeightsPath << "\n";
+    std::cout << "[h=" << h << "] Autoencoder weights loaded from: " << aeWeightsPath << "\n";
 
     // Encode the dataset once; reuse for all training epochs
     const DataPairs encodedTrain = buildEncodedPairs(autoencoder, trainSet);
@@ -227,7 +226,7 @@ void trainFeedforward(int h, const Dataset& dataset)
 
     const std::string ffWeightsPath = ModelPaths::feedforwardWeights(h);
     WeightSerializer::save(classifier, ffWeightsPath);
-    std::cout << "[h=" << h << "] Pesi FeedForward salvati in: " << ffWeightsPath << "\n";
+    std::cout << "[h=" << h << "] FeedForward weights saved to: " << ffWeightsPath << "\n";
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -242,7 +241,7 @@ void trainFull(int h, const Dataset& dataset)
 
 void runTest(int h, const Dataset& dataset)
 {
-    std::cout << "\n[h=" << h << "] ════ Avvio Test Set ════\n";
+    std::cout << "\n[h=" << h << "] ════ Running Test Set Evaluation ════\n";
 
     const std::string aeWeightsPath = ModelPaths::autoencoderWeights(h);
     const std::string ffWeightsPath = ModelPaths::feedforwardWeights(h);
@@ -254,18 +253,18 @@ void runTest(int h, const Dataset& dataset)
     const DataPairs& testSet  = dataset.getTestSet();
 
     if (trainSet.empty() || testSet.empty())
-        throw std::runtime_error("runTest: training set o test set vuoti.");
+        throw std::runtime_error("runTest: training set or test set is empty.");
 
     // Reconstruct and load both models
     const size_t inputSize = static_cast<size_t>(trainSet[0].first.size());
 
     Autoencoder autoencoder(inputSize, static_cast<size_t>(h));
     WeightSerializer::load(autoencoder, aeWeightsPath);
-    std::cout << "[h=" << h << "] Pesi Autoencoder caricati da: " << aeWeightsPath << "\n";
+    std::cout << "[h=" << h << "] Autoencoder weights loaded from: " << aeWeightsPath << "\n";
 
     FeedForward classifier(static_cast<size_t>(h), 256, 10);
     WeightSerializer::load(classifier, ffWeightsPath);
-    std::cout << "[h=" << h << "] Pesi FeedForward caricati da: " << ffWeightsPath << "\n";
+    std::cout << "[h=" << h << "] FeedForward weights loaded from: " << ffWeightsPath << "\n";
 
     const float reconErr = computeReconstructionMSE(autoencoder, testSet);
 
@@ -280,7 +279,7 @@ void runTest(int h, const Dataset& dataset)
 
 void startServer(const Dataset& dataset)
 {
-    std::cout << "\n[h=125] ════ Avvio Server di Inferenza ════\n";
+    std::cout << "\n[h=125] ════ Starting Inference Server ════\n";
 
     const int h = 125;
     const std::string aeWeightsPath = ModelPaths::autoencoderWeights(h);
@@ -291,21 +290,21 @@ void startServer(const Dataset& dataset)
 
     const DataPairs& trainSet = dataset.getTrainingSet();
     if (trainSet.empty())
-        throw std::runtime_error("startServer: il training set è vuoto.");
+        throw std::runtime_error("startServer: the training set is empty.");
 
     const size_t inputSize = static_cast<size_t>(trainSet[0].first.size());
 
     Autoencoder autoencoder(inputSize, static_cast<size_t>(h));
     WeightSerializer::load(autoencoder, aeWeightsPath);
-    std::cout << "[h=" << h << "] Pesi Autoencoder caricati da: " << aeWeightsPath << "\n";
+    std::cout << "[h=" << h << "] Autoencoder weights loaded from: " << aeWeightsPath << "\n";
 
     FeedForward classifier(static_cast<size_t>(h), 256, 10);
     WeightSerializer::load(classifier, ffWeightsPath);
-    std::cout << "[h=" << h << "] Pesi FeedForward caricati da: " << ffWeightsPath << "\n";
+    std::cout << "[h=" << h << "] FeedForward weights loaded from: " << ffWeightsPath << "\n";
 
     HttpServer server(8080);
 
-    // Eseguiamo il server in un thread in background per permettere la disattivazione da terminale
+    // Run the server in a background thread so the main thread can listen for a stop signal.
     std::thread serverThread([&server, &autoencoder, &classifier]() {
         try {
             server.start([&autoencoder, &classifier](const std::string& reqBody, std::string& resBody, std::string& contentType) {
@@ -313,23 +312,23 @@ void startServer(const Dataset& dataset)
                 std::vector<float> pixels = parseJsonPixels(reqBody);
 
                 if (pixels.size() != 784) {
-                    resBody = "{\"error\":\"La dimensione dei pixel deve essere esattamente 784. Ricevuta: " + std::to_string(pixels.size()) + "\"}";
+                    resBody = "{\"error\":\"Pixel array must be exactly 784 elements. Received: " + std::to_string(pixels.size()) + "\"}";
                     return;
                 }
 
-                // Carica i pixel in un vettore di Eigen
+                // Load pixel values into an Eigen vector
                 Eigen::VectorXf input(784);
                 for (size_t i = 0; i < 784; ++i) {
                     input(i) = pixels[i];
                 }
 
-                // Passaggio 1: Estrazione features latenti (h=125)
+                // Step 1: Extract latent features via the Autoencoder encoder (h=125)
                 Eigen::VectorXf z = autoencoder.getEncoding(input);
 
-                // Passaggio 2: Classificazione FeedForward (Softmax in output)
+                // Step 2: FeedForward classification (Softmax output)
                 Eigen::VectorXf output = classifier.forward(z);
 
-                // Trova la cifra predetta (indice del valore massimo)
+                // Find the predicted digit (index of the maximum Softmax probability)
                 int predictedDigit = 0;
                 float maxProb = output(0);
                 for (int i = 1; i < 10; ++i) {
@@ -339,7 +338,7 @@ void startServer(const Dataset& dataset)
                     }
                 }
 
-                // Genera il JSON di risposta
+                // Build the JSON response
                 std::stringstream ss;
                 ss << "{\"digit\":" << predictedDigit << ",\"probabilities\":[";
                 for (int i = 0; i < 10; ++i) {
@@ -350,29 +349,29 @@ void startServer(const Dataset& dataset)
                 resBody = ss.str();
             });
         } catch (const std::exception& e) {
-            std::cerr << "[HttpServer Thread] Errore critico nel server: " << e.what() << "\n";
+            std::cerr << "[HttpServer Thread] Critical server error: " << e.what() << "\n";
         }
     });
 
     std::cout << "\n┌─────────────────────────────────────────────────────────┐\n"
-              << "│             SERVER DI INFERENZA ATTIVO                  │\n"
+              << "│              INFERENCE SERVER RUNNING                   │\n"
               << "├─────────────────────────────────────────────────────────┤\n"
               << "│  Endpoint: POST http://localhost:8080/classify          │\n"
-              << "│  Premi [INVIO] in questa console per fermare il server  │\n"
+              << "│  Press [ENTER] in this console to stop the server      │\n"
               << "└─────────────────────────────────────────────────────────┘\n\n";
 
-    // Puliamo il newline rimasto nello stream e attendiamo l'input dell'utente
+    // Flush any leftover newline from the input buffer and wait for the user to press Enter.
     std::cin.clear();
     std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     std::cin.get();
 
-    std::cout << "[HttpServer] Arresto del server in corso...\n";
+    std::cout << "[HttpServer] Shutting down server...\n";
     server.stop();
     
     if (serverThread.joinable()) {
         serverThread.join();
     }
-    std::cout << "[HttpServer] Server arrestato correttamente.\n";
+    std::cout << "[HttpServer] Server stopped successfully.\n";
 }
 
 } // namespace TrainingPipeline

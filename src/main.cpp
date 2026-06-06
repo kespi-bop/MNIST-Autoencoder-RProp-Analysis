@@ -33,7 +33,7 @@ static int readInt(const std::string& prompt)
         if (std::cin >> value) break;
         std::cin.clear();
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-        std::cerr << "  Input non valido. Riprova.\n";
+        std::cerr << "  Invalid input. Try again.\n";
     }
     return value;
 }
@@ -49,29 +49,29 @@ static int selectH()
 {
     std::cout << "\n"
               << "┌─────────────────────────────────────────────────┐\n"
-              << "│        Selezione dimensione Hidden Layer (h)     │\n"
+              << "│          Select Hidden Layer Size (h)            │\n"
               << "├─────────────────────────────────────────────────┤\n"
               << "│  1.  h = 25                                      │\n"
               << "│  2.  h = 50                                      │\n"
               << "│  3.  h = 75                                      │\n"
               << "│  4.  h = 100                                     │\n"
               << "│  5.  h = 125                                     │\n"
-              << "│  6.  Addestramento Parallelo (tutti – OpenMP)    │\n"
+              << "│  6.  Parallel Training (all – OpenMP)            │\n"
               << "└─────────────────────────────────────────────────┘\n";
 
     int choice = 0;
     while (choice < 1 || choice > 6)
-        choice = readInt("Scelta [1-6]: ");
+        choice = readInt("Choice [1-6]: ");
 
     if (choice == H_PARALLEL) {
 #ifndef _OPENMP
-        std::cout << "  ⚠  OpenMP non disponibile: l'esecuzione sarà sequenziale.\n";
+        std::cout << "  ⚠  OpenMP not available: execution will be sequential.\n";
 #else
-        std::cout << "  → Modalità parallela: " << omp_get_max_threads()
-                  << " thread disponibili.\n";
+        std::cout << "  → Parallel mode: " << omp_get_max_threads()
+                  << " threads available.\n";
 #endif
     } else {
-        std::cout << "  → h = " << ALL_H_VALUES[choice - 1] << " selezionato.\n";
+        std::cout << "  → h = " << ALL_H_VALUES[choice - 1] << " selected.\n";
     }
 
     return choice;
@@ -84,19 +84,19 @@ static int showMenu()
 {
     std::cout << "\n"
               << "┌─────────────────────────────────────────────────────────┐\n"
-              << "│                     Menu Principale                     │\n"
+              << "│                        Main Menu                        │\n"
               << "├─────────────────────────────────────────────────────────┤\n"
-              << "│  1.  Addestramento Completo (Autoencoder + FeedForward)  │\n"
-              << "│  2.  Addestra solo Autoencoder                           │\n"
-              << "│  3.  Addestra solo FeedForward  (richiede pesi AE)       │\n"
-              << "│  4.  Test Set + Calcolo Accuracy (richiede pesi AE+FF)   │\n"
-              << "│  5.  Avvia Server (richiede pesi AE+FF per h=125)        │\n"
-              << "│  0.  Esci                                                │\n"
+              << "│  1.  Full Training (Autoencoder + FeedForward)           │\n"
+              << "│  2.  Train Autoencoder Only                              │\n"
+              << "│  3.  Train FeedForward Only (requires AE weights)        │\n"
+              << "│  4.  Test Set + Accuracy Check (requires AE+FF weights)  │\n"
+              << "│  5.  Start Server (requires AE+FF weights for h=125)     │\n"
+              << "│  0.  Exit                                                │\n"
               << "└─────────────────────────────────────────────────────────┘\n";
 
     int choice = -1;
     while (choice < 0 || choice > 5)
-        choice = readInt("Scelta [0-5]: ");
+        choice = readInt("Choice [0-5]: ");
 
     return choice;
 }
@@ -117,7 +117,7 @@ static void runSingle(PipelineFn fn, int h, const Dataset& dataset) noexcept
     } catch (const std::exception& e) {
         // Use cerr; in OpenMP context each line is an atomic write on most
         // implementations, so interleaving of complete lines is acceptable.
-        std::cerr << "\n[ERRORE – h=" << h << "] " << e.what() << "\n";
+        std::cerr << "\n[ERROR – h=" << h << "] " << e.what() << "\n";
     }
 }
 
@@ -138,7 +138,7 @@ static void runParallel(PipelineFn fn, const Dataset& dataset)
     for (int i = 0; i < static_cast<int>(ALL_H_VALUES.size()); ++i)
         runSingle(fn, ALL_H_VALUES[i], dataset);
 #else
-    std::cerr << "  ⚠  OpenMP non disponibile. Esecuzione sequenziale.\n";
+    std::cerr << "  ⚠  OpenMP not available. Sequential execution.\n";
     for (int h : ALL_H_VALUES)
         runSingle(fn, h, dataset);
 #endif
@@ -164,21 +164,21 @@ static void dispatch(int menuChoice, int hChoice, const Dataset& dataset)
             const std::string ffWeightsPath = ModelPaths::feedforwardWeights(125);
             if (!WeightSerializer::fileExistsAndNotEmpty(aeWeightsPath) ||
                 !WeightSerializer::fileExistsAndNotEmpty(ffWeightsPath)) {
-                std::cerr << "\n[ERRORE] Impossibile avviare il server. I file dei pesi per h=125 non esistono su disk.\n"
-                          << "  AE atteso: " << aeWeightsPath << "\n"
-                          << "  FF atteso: " << ffWeightsPath << "\n"
-                          << "Assicurati di aver completato l'addestramento per h=125 prima.\n";
+                std::cerr << "\n[ERROR] Cannot start the server. Weight files for h=125 do not exist on disk.\n"
+                          << "  Expected AE: " << aeWeightsPath << "\n"
+                          << "  Expected FF: " << ffWeightsPath << "\n"
+                          << "Please complete the training for h=125 first.\n";
                 return;
             }
             try {
                 TrainingPipeline::startServer(dataset);
             } catch (const std::exception& e) {
-                std::cerr << "\n[ERRORE SERVER] " << e.what() << "\n";
+                std::cerr << "\n[SERVER ERROR] " << e.what() << "\n";
             }
             return;
         }
         default:
-            std::cerr << "  Opzione menu fuori range.\n";
+            std::cerr << "  Menu option out of range.\n";
             return;
     }
 
@@ -199,7 +199,7 @@ int main()
 
     // Load dataset once (expensive I/O + preprocessing); all pipeline calls
     // share this read-only object.
-    std::cout << "\nCaricamento dataset MNIST...\n";
+    std::cout << "\nLoading MNIST dataset...\n";
     const Dataset dataset;
 
     bool running = true;
@@ -214,6 +214,6 @@ int main()
         }
     }
 
-    std::cout << "\nProgramma terminato.\n";
+    std::cout << "\nProgram terminated.\n";
     return 0;
 }

@@ -15,14 +15,14 @@ export class AppComponent implements AfterViewInit {
   private ctx!: CanvasRenderingContext2D;
   private isDrawing = false;
 
-  // Stati del modello e dell'interfaccia
+  // Model and UI state
   prediction: number | null = null;
   probabilities: number[] = [];
   isPending = false;
   errorMessage: string | null = null;
   apiLatency: number | null = null;
 
-  // Anteprima 28x28 del disegno
+  // 28x28 thumbnail of the drawing
   thumbnailPixels: number[][] = Array(28).fill(0).map(() => Array(28).fill(0));
   hasDrawnSomething = false;
 
@@ -32,14 +32,14 @@ export class AppComponent implements AfterViewInit {
     const canvas = this.canvasRef.nativeElement;
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) {
-      this.errorMessage = "Impossibile inizializzare il contesto Canvas 2D.";
+      this.errorMessage = "Failed to initialize the Canvas 2D context.";
       return;
     }
     this.ctx = context;
     this.clearCanvas();
   }
 
-  // ── Gestione Eventi Disegno (Mouse) ──────────────────────────────────────────
+  // ── Mouse Drawing Event Handlers ──────────────────────────────────────────
 
   onMouseDown(e: MouseEvent) {
     this.startDrawing(e.offsetX, e.offsetY);
@@ -58,7 +58,7 @@ export class AppComponent implements AfterViewInit {
     this.stopDrawing();
   }
 
-  // ── Gestione Eventi Disegno (Touch per Tablet/Convertibili) ───────────────────
+  // ── Touch Drawing Event Handlers (Tablet / Laptop) ───────────────────────────
 
   onTouchStart(e: TouchEvent) {
     e.preventDefault();
@@ -84,7 +84,7 @@ export class AppComponent implements AfterViewInit {
     this.stopDrawing();
   }
 
-  // ── Logica del Disegno ────────────────────────────────────────────────────────
+  // ── Drawing Logic ────────────────────────────────────────────────────────────
 
   private startDrawing(x: number, y: number) {
     this.isDrawing = true;
@@ -95,7 +95,7 @@ export class AppComponent implements AfterViewInit {
 
   private draw(x: number, y: number) {
     this.ctx.lineTo(x, y);
-    // Impostazioni del pennello: gesso bianco, punte arrotondate, larghezza allineata con MNIST (20px)
+    // Brush settings: white chalk, rounded caps, MNIST-aligned width (20px)
     this.ctx.strokeStyle = 'white';
     this.ctx.lineWidth = 20;
     this.ctx.lineCap = 'round';
@@ -107,11 +107,11 @@ export class AppComponent implements AfterViewInit {
     this.isDrawing = false;
   }
 
-  // Ripulisce completamente la lavagna
+  // Clears the entire canvas board
   clearCanvas() {
     if (!this.ctx) return;
 
-    // Lo sfondo deve essere rigorosamente nero
+    // Background must be strictly black
     this.ctx.fillStyle = 'black';
     this.ctx.fillRect(0, 0, this.canvasRef.nativeElement.width, this.canvasRef.nativeElement.height);
 
@@ -121,15 +121,15 @@ export class AppComponent implements AfterViewInit {
     this.errorMessage = null;
     this.hasDrawnSomething = false;
 
-    // Ripristina l'anteprima pixel vuota
+    // Reset empty pixel preview grid
     this.thumbnailPixels = Array(28).fill(0).map(() => Array(28).fill(0));
   }
 
-  // ── Preprocessing e Invio al Server ──────────────────────────────────────────
+  // ── Preprocessing and Server Communication ───────────────────────────────────
 
   sendToClassifier() {
     if (!this.hasDrawnSomething) {
-      this.errorMessage = "Disegna qualcosa sulla lavagna prima di inviare.";
+      this.errorMessage = "Draw something on the board before submitting.";
       return;
     }
 
@@ -144,7 +144,7 @@ export class AppComponent implements AfterViewInit {
       const imgData = this.ctx.getImageData(0, 0, width, height);
       const data = imgData.data;
 
-      // 1. Trova il bounding box del disegno (canale R > 10) per isolare la cifra
+      // 1. Find the bounding box of the drawing (R channel > 10) to isolate the digit
       let minX = width;
       let maxX = 0;
       let minY = height;
@@ -165,23 +165,23 @@ export class AppComponent implements AfterViewInit {
       }
 
       if (!found) {
-        throw new Error("Lavagna vuota o disegno troppo tenue.");
+        throw new Error("Empty canvas or drawing too faint.");
       }
 
       const boxW = maxX - minX + 1;
       const boxH = maxY - minY + 1;
 
-      // 2. Ridimensionamento a 20x20 pixel mantenendo l'aspect ratio (specifiche MNIST)
+      // 2. Resize to 20x20 pixels preserving aspect ratio (MNIST specification)
       const temp20 = document.createElement('canvas');
       temp20.width = 20;
       temp20.height = 20;
       const ctx20 = temp20.getContext('2d');
 
       if (!ctx20) {
-        throw new Error("Impossibile creare il contesto della canvas di ridimensionamento 20x20.");
+        throw new Error("Failed to create the 20x20 resizing canvas context.");
       }
 
-      // Riempie lo sfondo di nero
+      // Fill background with black
       ctx20.fillStyle = 'black';
       ctx20.fillRect(0, 0, 20, 20);
 
@@ -195,7 +195,7 @@ export class AppComponent implements AfterViewInit {
       if (scaledW < 1) scaledW = 1;
       if (scaledH < 1) scaledH = 1;
 
-      // Disegna il bounding box ritagliato e centrato nella canvas 20x20
+      // Draw the cropped bounding box centered onto the 20x20 canvas
       const dx = (20 - scaledW) / 2;
       const dy = (20 - scaledH) / 2;
 
@@ -205,7 +205,7 @@ export class AppComponent implements AfterViewInit {
         dx, dy, scaledW, scaledH // box destinazione
       );
 
-      // 3. Estrazione intensità e calcolo del baricentro (Center of Mass) sulla canvas 20x20
+      // 3. Extract pixel intensities and compute the Center of Mass on the 20x20 canvas
       const imgData20 = ctx20.getImageData(0, 0, 20, 20);
       const data20 = imgData20.data;
 
@@ -225,7 +225,7 @@ export class AppComponent implements AfterViewInit {
         }
       }
 
-      // Coord del baricentro (default al centro se vuoto)
+      // Centroid coordinates (default to center if empty)
       let cx = 10;
       let cy = 10;
       if (totalMass > 0) {
@@ -233,7 +233,7 @@ export class AppComponent implements AfterViewInit {
         cy = sumY / totalMass;
       }
 
-      // 4. Riposizionamento su griglia 28x28 spostando il baricentro in posizione (14.0, 14.0)
+      // 4. Translate onto the 28x28 grid, placing the centroid at (14.0, 14.0)
       const grid28: number[][] = Array(28).fill(0).map(() => Array(28).fill(0));
       const ox = 14.0 - cx;
       const oy = 14.0 - cy;
@@ -251,7 +251,7 @@ export class AppComponent implements AfterViewInit {
         }
       }
 
-      // 5. Sfocamento Gaussiano 3x3 per addolcire i bordi (creare sfumature in scala di grigi allineate con l'anti-aliasing MNIST)
+      // 5. 3x3 Gaussian blur to smooth edges (reproduces MNIST grayscale anti-aliasing)
       const finalGrid: number[][] = Array(28).fill(0).map(() => Array(28).fill(0));
       const blurKernel = [
         [1 / 16, 2 / 16, 1 / 16],
@@ -271,12 +271,12 @@ export class AppComponent implements AfterViewInit {
               }
             }
           }
-          // Applichiamo un leggero boost (x1.25) per preservare la luminosità della linea principale
+          // Apply a slight brightness boost (x1.25) to preserve the stroke luminance
           finalGrid[y][x] = Math.min(1.0, sum * 1.25);
         }
       }
 
-      // 6. Appiattimento della griglia in un vettore unidimensionale di 784 float
+      // 6. Flatten the 2D grid into a 1D vector of 784 floats
       const normalizedPixels: number[] = [];
       for (let y = 0; y < 28; y++) {
         for (let x = 0; x < 28; x++) {
@@ -286,7 +286,7 @@ export class AppComponent implements AfterViewInit {
 
       this.thumbnailPixels = finalGrid;
 
-      // 7. Comunicazione HTTP POST inviando l'array flat di 784 float
+      // 7. HTTP POST request sending the 784-element flat float array
       const payload = { pixels: normalizedPixels };
 
       this.http.post<{ digit: number; probabilities: number[] }>('http://localhost:8080/classify', payload)
@@ -299,18 +299,18 @@ export class AppComponent implements AfterViewInit {
           },
           error: (err) => {
             console.error(err);
-            this.errorMessage = "Impossibile comunicare con il server C++. Assicurati che sia avviato (Opzione 5 nel menu) su localhost:8080.";
+            this.errorMessage = "Cannot reach the C++ server. Make sure it is running (Option 5 in the menu) on localhost:8080.";
             this.isPending = false;
           }
         });
 
     } catch (e: any) {
-      this.errorMessage = "Errore durante l'elaborazione dell'immagine: " + e.message;
+      this.errorMessage = "Error during image processing: " + e.message;
       this.isPending = false;
     }
   }
 
-  // Helper per calcolare la percentuale di confidenza per le barre
+  // Helper to compute confidence percentage for the bar chart
   getProbabilityPercent(prob: number): string {
     if (isNaN(prob)) return '0%';
     return `${Math.round(prob * 100)}%`;

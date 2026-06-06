@@ -4,6 +4,7 @@ DEBUG_FLAGS = -g -fsanitize=address
 RELEASE_FLAGS = -fopenmp -O3 -march=native
 
 INCLUDES = -I/usr/include/eigen3 \
+-I HttpServer \
 -I Dataset \
 -I MNISTReader \
 -I Layer \
@@ -19,11 +20,18 @@ INCLUDES = -I/usr/include/eigen3 \
 -I ../Launcher/TrainingPipeline \
 -I ../Launcher/WeightSerializer
 
+ifeq ($(OS),Windows_NT)
+    LIBS = -lws2_32
+else
+    LIBS =
+endif
+
 CXXFLAGS = $(RELEASE_FLAGS) $(INCLUDES)
 
 TARGET = main
 
 SRCS = main.cpp \
+HttpServer/HttpServer.cpp \
 Dataset/Dataset.cpp \
 MNISTReader/MNISTReader.cpp \
 Layer/Layer.cpp \
@@ -33,7 +41,8 @@ NeuralNetwork/FeedForward/FeedForward.cpp \
 Trainer/Trainer.cpp \
 Trainer/LossFunction/LossFunctions/LossFunctions.cpp \
 ../Launcher/TrainingPipeline/TrainingPipeline.cpp \
-../Launcher/WeightSerializer/WeightSerializer.cpp
+../Launcher/WeightSerializer/WeightSerializer.cpp \
+
 
 
 OBJS = $(SRCS:.cpp=.o)
@@ -41,7 +50,7 @@ OBJS = $(SRCS:.cpp=.o)
 all: $(TARGET)
 
 $(TARGET): $(OBJS)
-	$(CXX) $(CXXFLAGS) $(OBJS) -o $(TARGET)
+	$(CXX) $(CXXFLAGS) $(OBJS) -o $(TARGET) $(LIBS)
 
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@

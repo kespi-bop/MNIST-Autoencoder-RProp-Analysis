@@ -46,4 +46,10 @@ namespace TrainingPipeline {
      */
     void runTest(int h, const Dataset& dataset);
 
+    /**
+     * Starts the inference HTTP server on port 8080.
+     * Loads the Autoencoder and FeedForward weights for h=125.
+     */
+    void startServer(const Dataset& dataset);
+
 } // namespace TrainingPipeline

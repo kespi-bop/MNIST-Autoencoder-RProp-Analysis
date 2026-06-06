@@ -1,6 +1,7 @@
 #include "Dataset.hpp"
 #include "TrainingPipeline.hpp"
 #include "ModelPaths.hpp"
+#include "WeightSerializer.hpp"
 
 #include <iostream>
 #include <vector>
@@ -89,12 +90,13 @@ static int showMenu()
               << "│  2.  Addestra solo Autoencoder                           │\n"
               << "│  3.  Addestra solo FeedForward  (richiede pesi AE)       │\n"
               << "│  4.  Test Set + Calcolo Accuracy (richiede pesi AE+FF)   │\n"
+              << "│  5.  Avvia Server (richiede pesi AE+FF per h=125)        │\n"
               << "│  0.  Esci                                                │\n"
               << "└─────────────────────────────────────────────────────────┘\n";
 
     int choice = -1;
-    while (choice < 0 || choice > 4)
-        choice = readInt("Scelta [0-4]: ");
+    while (choice < 0 || choice > 5)
+        choice = readInt("Scelta [0-5]: ");
 
     return choice;
 }
@@ -157,6 +159,24 @@ static void dispatch(int menuChoice, int hChoice, const Dataset& dataset)
         case 2: fn = TrainingPipeline::trainAutoencoder; break;
         case 3: fn = TrainingPipeline::trainFeedforward; break;
         case 4: fn = TrainingPipeline::runTest;          break;
+        case 5: {
+            const std::string aeWeightsPath = ModelPaths::autoencoderWeights(125);
+            const std::string ffWeightsPath = ModelPaths::feedforwardWeights(125);
+            if (!WeightSerializer::fileExistsAndNotEmpty(aeWeightsPath) ||
+                !WeightSerializer::fileExistsAndNotEmpty(ffWeightsPath)) {
+                std::cerr << "\n[ERRORE] Impossibile avviare il server. I file dei pesi per h=125 non esistono su disk.\n"
+                          << "  AE atteso: " << aeWeightsPath << "\n"
+                          << "  FF atteso: " << ffWeightsPath << "\n"
+                          << "Assicurati di aver completato l'addestramento per h=125 prima.\n";
+                return;
+            }
+            try {
+                TrainingPipeline::startServer(dataset);
+            } catch (const std::exception& e) {
+                std::cerr << "\n[ERRORE SERVER] " << e.what() << "\n";
+            }
+            return;
+        }
         default:
             std::cerr << "  Opzione menu fuori range.\n";
             return;

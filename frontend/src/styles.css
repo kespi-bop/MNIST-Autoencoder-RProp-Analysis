@@ -1,0 +1,59 @@
+/* Global Stylesheet - MNIST drawing client */
+
+:root {
+  --bg-gradient-start: #080c14;
+  --bg-gradient-end: #121824;
+  
+  --card-bg: rgba(20, 26, 40, 0.65);
+  --card-border: rgba(255, 255, 255, 0.06);
+  
+  /* Neon Palette */
+  --neon-cyan: #00f2fe;
+  --neon-blue: #4facfe;
+  --neon-purple: #b026ff;
+  --neon-green: #10b981;
+  --neon-red: #ef4444;
+  --glow-cyan: rgba(0, 242, 254, 0.15);
+  --glow-blue: rgba(79, 172, 254, 0.15);
+  
+  /* Text colors */
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  
+  /* Transitions */
+  --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Outfit', sans-serif;
+  background: radial-gradient(circle at center, var(--bg-gradient-end) 0%, var(--bg-gradient-start) 100%);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  overflow-x: hidden;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(8, 12, 20, 0.5);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.18);
+}

@@ -11,6 +11,10 @@
 #include <fstream>
 #include <algorithm>    // std::max_element
 #include <stdexcept>
+#include <thread>
+#include <sstream>
+#include <limits>
+#include "HttpServer.hpp"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -114,6 +118,37 @@ void requireWeightFile(const std::string& path, const std::string& modelTag)
             "Prerequisito mancante: il file " + modelTag + " è assente o vuoto.\n"
             "  Percorso atteso: " + path + "\n"
             "  Esegui prima l'addestramento corrispondente.");
+}
+
+/**
+ * Helper to parse a flat float array from a simple JSON like {"pixels": [0, 0.1, ...]}
+ */
+std::vector<float> parseJsonPixels(const std::string& body)
+{
+    std::vector<float> pixels;
+    size_t pos = body.find("[");
+    if (pos == std::string::npos) return pixels;
+    size_t endPos = body.find("]", pos);
+    if (endPos == std::string::npos) return pixels;
+
+    std::string arrayStr = body.substr(pos + 1, endPos - pos - 1);
+    std::stringstream ss(arrayStr);
+    std::string val;
+    while (std::getline(ss, val, ',')) {
+        size_t start = val.find_first_not_of(" \t\r\n\"");
+        if (start != std::string::npos) {
+            size_t end = val.find_last_not_of(" \t\r\n\"");
+            val = val.substr(start, end - start + 1);
+        }
+        if (!val.empty()) {
+            try {
+                pixels.push_back(std::stof(val));
+            } catch (...) {
+                // Ignora token non validi
+            }
+        }
+    }
+    return pixels;
 }
 
 } // anonymous namespace
@@ -239,6 +274,105 @@ void runTest(int h, const Dataset& dataset)
 
     const float accuracy = computeAccuracy(classifier, encodedTest);
     saveTestResults(h, reconErr, accuracy);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+void startServer(const Dataset& dataset)
+{
+    std::cout << "\n[h=125] ════ Avvio Server di Inferenza ════\n";
+
+    const int h = 125;
+    const std::string aeWeightsPath = ModelPaths::autoencoderWeights(h);
+    const std::string ffWeightsPath = ModelPaths::feedforwardWeights(h);
+
+    requireWeightFile(aeWeightsPath, "Autoencoder (h=" + std::to_string(h) + ")");
+    requireWeightFile(ffWeightsPath, "FeedForward (h=" + std::to_string(h) + ")");
+
+    const DataPairs& trainSet = dataset.getTrainingSet();
+    if (trainSet.empty())
+        throw std::runtime_error("startServer: il training set è vuoto.");
+
+    const size_t inputSize = static_cast<size_t>(trainSet[0].first.size());
+
+    Autoencoder autoencoder(inputSize, static_cast<size_t>(h));
+    WeightSerializer::load(autoencoder, aeWeightsPath);
+    std::cout << "[h=" << h << "] Pesi Autoencoder caricati da: " << aeWeightsPath << "\n";
+
+    FeedForward classifier(static_cast<size_t>(h), 256, 10);
+    WeightSerializer::load(classifier, ffWeightsPath);
+    std::cout << "[h=" << h << "] Pesi FeedForward caricati da: " << ffWeightsPath << "\n";
+
+    HttpServer server(8080);
+
+    // Eseguiamo il server in un thread in background per permettere la disattivazione da terminale
+    std::thread serverThread([&server, &autoencoder, &classifier]() {
+        try {
+            server.start([&autoencoder, &classifier](const std::string& reqBody, std::string& resBody, std::string& contentType) {
+                contentType = "application/json";
+                std::vector<float> pixels = parseJsonPixels(reqBody);
+
+                if (pixels.size() != 784) {
+                    resBody = "{\"error\":\"La dimensione dei pixel deve essere esattamente 784. Ricevuta: " + std::to_string(pixels.size()) + "\"}";
+                    return;
+                }
+
+                // Carica i pixel in un vettore di Eigen
+                Eigen::VectorXf input(784);
+                for (size_t i = 0; i < 784; ++i) {
+                    input(i) = pixels[i];
+                }
+
+                // Passaggio 1: Estrazione features latenti (h=125)
+                Eigen::VectorXf z = autoencoder.getEncoding(input);
+
+                // Passaggio 2: Classificazione FeedForward (Softmax in output)
+                Eigen::VectorXf output = classifier.forward(z);
+
+                // Trova la cifra predetta (indice del valore massimo)
+                int predictedDigit = 0;
+                float maxProb = output(0);
+                for (int i = 1; i < 10; ++i) {
+                    if (output(i) > maxProb) {
+                        maxProb = output(i);
+                        predictedDigit = i;
+                    }
+                }
+
+                // Genera il JSON di risposta
+                std::stringstream ss;
+                ss << "{\"digit\":" << predictedDigit << ",\"probabilities\":[";
+                for (int i = 0; i < 10; ++i) {
+                    ss << output(i);
+                    if (i < 9) ss << ",";
+                }
+                ss << "]}";
+                resBody = ss.str();
+            });
+        } catch (const std::exception& e) {
+            std::cerr << "[HttpServer Thread] Errore critico nel server: " << e.what() << "\n";
+        }
+    });
+
+    std::cout << "\n┌─────────────────────────────────────────────────────────┐\n"
+              << "│             SERVER DI INFERENZA ATTIVO                  │\n"
+              << "├─────────────────────────────────────────────────────────┤\n"
+              << "│  Endpoint: POST http://localhost:8080/classify          │\n"
+              << "│  Premi [INVIO] in questa console per fermare il server  │\n"
+              << "└─────────────────────────────────────────────────────────┘\n\n";
+
+    // Puliamo il newline rimasto nello stream e attendiamo l'input dell'utente
+    std::cin.clear();
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    std::cin.get();
+
+    std::cout << "[HttpServer] Arresto del server in corso...\n";
+    server.stop();
+    
+    if (serverThread.joinable()) {
+        serverThread.join();
+    }
+    std::cout << "[HttpServer] Server arrestato correttamente.\n";
 }
 
 } // namespace TrainingPipeline

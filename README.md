@@ -25,13 +25,13 @@ The latent features extracted by these encoders ($E_h$) serve as inputs for a ne
 ## 📊 Learning Dynamics Analysis
 The project evaluates performance across five different latent space dimensions:
 
-| Model | Latent Size ($m_h$) | Epochs to Converge | Reconstruction Error | Test Accuracy |
+| Model | Latent Size ($m_h$) | Epochs to Converge (P=10) | Reconstruction Error | Test Accuracy |
 | :--- | :---: | :---: | :---: | :---: |
-| Encoder 1 | 25 | 100 | 0.0351417 | 88.21% |
-| Encoder 2 | 50 | 100 | 0.0276789 | 93.32% |
-| Encoder 3 | 75 | 100 | 0.0203881 | 95.69% |
-| Encoder 4 | 100 | 100 | 0.0163986 | 95.31% |
-| Encoder 5 | 125 | 100 | 0.0146692 | 96.34% |
+| Encoder 1 | 25 | 198 | 0.0351417 | 88.21% |
+| Encoder 2 | 50 | 231 | 0.0276789 | 93.32% |
+| Encoder 3 | 75 | 241 | 0.0203881 | 95.31% |
+| Encoder 4 | 100 | 183 | 0.0163986 | 95.69% |
+| Encoder 5 | 125 | 188 | 0.0146692 | 96.34% |
 
 ---
 
